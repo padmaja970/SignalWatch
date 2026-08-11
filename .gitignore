@@ -1,6 +1,10 @@
 # Secrets and local configuration
 .env
 .env.*
+*.token
+*.pat
+*credentials*
+*secrets*
 
 # Python environments and caches
 .venv/
@@ -21,3 +25,4 @@ dist/
 .vscode/
 .DS_Store
 Thumbs.db
+*.swp
