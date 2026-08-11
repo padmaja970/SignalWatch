@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SignalWatch Enhancement Roadmap</title>
+  <style>
+    :root { --bg:#0d1117; --panel:#161b22; --panel2:#1c2333; --text:#c9d1d9; --muted:#8b949e; --border:#30363d; --blue:#58a6ff; --green:#3fb950; --yellow:#d29922; --red:#f85149; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:2rem 1rem 3rem; background:var(--bg); color:var(--text); font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:1100px; margin:auto; }
+    h1 { margin:.2rem 0 .35rem; font-size:2rem; color:#fff; }
+    h2 { margin:2rem 0 .8rem; color:#fff; font-size:1.35rem; }
+    h3 { margin:.1rem 0 .35rem; color:#fff; font-size:1.05rem; }
+    .subtitle { color:var(--muted); margin:0 0 1.5rem; }
+    .callout { border:1px solid var(--blue); background:#122033; border-radius:10px; padding:1rem 1.15rem; margin:1rem 0 1.5rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1rem; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:1rem 1.1rem; }
+    .meta { display:flex; flex-wrap:wrap; gap:.45rem; margin:.6rem 0 .75rem; }
+    .tag { border-radius:999px; padding:.12rem .55rem; font-size:.75rem; font-weight:700; }
+    .p0 { background:#4b1d1d; color:#ffb4ab; } .p1 { background:#4a3514; color:#f2cc60; } .p2 { background:#163b2a; color:#7ee2a8; }
+    .scope { color:var(--blue); background:#172b4d; } .effort { color:var(--muted); background:var(--panel2); }
+    ul { margin:.45rem 0 0; padding-left:1.2rem; } li { margin:.25rem 0; }
+    code { color:#d2a8ff; font-size:.9em; }
+    table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    th,td { padding:.7rem .75rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; background:var(--panel2); }
+    tr:last-child td { border-bottom:0; }
+    .sequence { counter-reset:item; list-style:none; padding:0; display:grid; gap:.65rem; }
+    .sequence li { counter-increment:item; background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:.7rem .9rem .7rem 3rem; position:relative; }
+    .sequence li::before { content:counter(item); position:absolute; left:.9rem; top:.65rem; width:1.4rem; height:1.4rem; border-radius:50%; background:var(--blue); color:#07111f; font-weight:800; text-align:center; line-height:1.4rem; }
+    footer { color:var(--muted); margin-top:2rem; font-size:.85rem; text-align:center; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>SignalWatch Enhancement Roadmap</h1>
+  <p class="subtitle">Prioritized opportunities identified during the codebase review of the stock-news watchlist scanner.</p>
+  <div class="callout"><strong>Recommended first milestone:</strong> restore trustworthy market-volume data, define forward-return accuracy, and add integration tests before expanding the signal model.</div>
+
+  <h2>Priority roadmap</h2>
+  <div class="grid">
+    <article class="card"><h3>1. Repair market-data completeness</h3><div class="meta"><span class="tag p0">P0</span><span class="tag scope">Core correctness</span><span class="tag effort">Medium</span></div><ul><li>Merge fields across Finnhub, Alpha Vantage, Twelve Data, and yfinance instead of returning the first partial snapshot.</li><li>Populate volume and average volume so relative-volume scoring and liquidity filters work.</li><li>Record provider, retrieval time, market session, and data quality flags.</li></ul></article>
+    <article class="card"><h3>2. Redefine accuracy reviews</h3><div class="meta"><span class="tag p0">P0</span><span class="tag scope">Evaluation</span><span class="tag effort">Medium</span></div><ul><li>Measure forward return from signal price to a defined horizon (close, 1-day, and 5-day).</li><li>Keep neutral/unknown data separate from accurate predictions.</li><li>Add uniqueness for <code>date + run_id + ticker + horizon</code> to make reviews idempotent.</li></ul></article>
+    <article class="card"><h3>3. Make ticker mapping evidence-aware</h3><div class="meta"><span class="tag p0">P0</span><span class="tag scope">Signal quality</span><span class="tag effort">Medium</span></div><ul><li>Distinguish direct ticker/company mentions from broad theme candidates.</li><li>Carry mapping reasons and confidence into scoring and reports.</li><li>Require stronger evidence before assigning an entire theme basket.</li></ul></article>
+    <article class="card"><h3>4. Establish repository safety</h3><div class="meta"><span class="tag p0">P0</span><span class="tag scope">Operations</span><span class="tag effort">Small</span></div><ul><li>Add <code>.gitignore</code> for <code>.env</code>, database, logs, reports, caches, and virtual environments.</li><li>Move secrets to documented environment configuration and rotate exposed keys if needed.</li><li>Initialize Git with a sanitized baseline and add a CI workflow.</li></ul></article>
+  </div>
+
+  <h2>Signal and platform improvements</h2>
+  <table><thead><tr><th>Enhancement</th><th>Benefit</th><th>Implementation notes</th></tr></thead><tbody>
+    <tr><td>Time-aware news weighting</td><td>Reduce stale headline influence.</td><td>Apply configurable decay by publication age; preserve source timestamps and timezone normalization.</td></tr>
+    <tr><td>Source reliability and sentiment</td><td>Separate repeated syndication from independent confirmation.</td><td>Track canonical publisher, source tier, sentiment, and article-level evidence rather than only counts.</td></tr>
+    <tr><td>Provider health and rate-limit policy</td><td>Make fallback behavior predictable and cheaper.</td><td>Centralize retries, backoff, quotas, circuit breakers, and structured provider failure metrics.</td></tr>
+    <tr><td>Database migrations and indexes</td><td>Safer schema evolution and faster daily reports.</td><td>Add explicit schema versioning, indexes on timestamps/tickers/run IDs, and transactional review writes.</td></tr>
+    <tr><td>CLI and schedule consistency</td><td>Reduce operator confusion.</td><td>Implement or remove the documented <code>backtest</code> command; reconcile README, scheduler hours, and timezone labels.</td></tr>
+    <tr><td>Observability</td><td>Diagnose partial scans quickly.</td><td>Emit run summaries with article counts, mapped tickers, provider failures, missing fields, and elapsed time in JSON/log metadata.</td></tr>
+    <tr><td>Report usability</td><td>Make evidence and change over time easier to review.</td><td>Add filters, sortable scores, source links per signal, data-quality badges, and explicit “insufficient data” states.</td></tr>
+    <tr><td>Local AI hardening</td><td>Keep optional verification safe and reproducible.</td><td>Validate structured output, cap prompt size, redact sensitive data, record model/version, and separate AI opinion from rule score.</td></tr>
+  </tbody></table>
+
+  <h2>Testing and delivery sequence</h2>
+  <ol class="sequence">
+    <li><strong>Baseline:</strong> add repository hygiene, deterministic settings injection, and tests for configuration and run IDs.</li>
+    <li><strong>Data contract:</strong> add provider fixtures and contract tests for market snapshots, fallbacks, missing fields, and rate-limit responses.</li>
+    <li><strong>Scoring:</strong> test evidence confidence, article-age weighting, volume behavior, ranking ties, and risk penalties.</li>
+    <li><strong>Persistence:</strong> test schema initialization, migrations, idempotent reviews, timezone boundaries, and concurrent read/write behavior.</li>
+    <li><strong>End-to-end:</strong> run a fully mocked scan through SQLite and HTML generation, then add CI with coverage and lint/type checks.</li>
+  </ol>
+
+  <h2>Suggested success criteria</h2>
+  <div class="grid"><article class="card"><h3>Trustworthy signals</h3><ul><li>No score component silently disappears because a provider returned partial data.</li><li>Every ticker has inspectable evidence and a mapping confidence.</li><li>Reports distinguish missing, stale, and verified market fields.</li></ul></article><article class="card"><h3>Measurable quality</h3><ul><li>Forward-return accuracy is reproducible from stored signal price and horizon.</li><li>Every scheduled run is idempotent and uniquely identified.</li><li>CI protects collectors, fallback logic, persistence, reports, and CLI behavior.</li></ul></article></div>
+  <footer>Prepared for SignalWatch enhancement planning · Research/watchlist software only · Not financial advice.</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stock-signal-scanner"
+version = "1.0.0"
+description = "Rules-based stock signal scanner with multi-source news collection and AI verification"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "feedparser>=6.0",
+    "yfinance>=0.2",
+    "python-dotenv>=1.0",
+    "requests>=2.31",
+    "apscheduler>=3.10",
+]
+
+[project.scripts]
+signalwatch = "stock_signal_scanner.main:main"
+
+[tool.setuptools.packages.find]
+include = ["stock_signal_scanner*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
