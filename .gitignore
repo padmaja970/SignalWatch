@@ -1,0 +1,13 @@
+# Local secrets and credentials
+.env
+.env.*
+*.token
+*.pat
+*credentials*
+*secrets*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
