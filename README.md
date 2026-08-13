@@ -5,7 +5,7 @@ Research watchlist generator. Does **not** trade or give buy/sell advice.
 ## Commands
 
 - `signalwatch run-once` — Single scan
-- `signalwatch scheduler` — Runs at 7/9/11/13/15/17/19 CST daily
+- `signalwatch scheduler` — Runs at 8:40/10:40/12:40/14:40 CST daily + 16:00 accuracy review
 - `signalwatch backtest --date YYYY-MM-DD` — Backtest mode
 
 ## Setup
@@ -14,14 +14,16 @@ Research watchlist generator. Does **not** trade or give buy/sell advice.
 cd D:\SignalWatch
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -e .
+pip install -e ".[dev]"
 ```
+
+Copy `.env.example` to `.env` and fill in API keys.
 
 ## Requirements
 
 - Python 3.12+
 - Ollama running on `localhost:11434` (for AI verification)
-- `.env` with API keys (Finnhub, Alpha Vantage, NewsAPI)
+- `.env` with API keys (see `.env.example` for all fields)
 
 ## Key Files
 

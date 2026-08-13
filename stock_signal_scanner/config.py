@@ -36,6 +36,9 @@ def _float(name: str, default: float) -> float:
         return default
 
 
+KNOWN_MARKET_PROVIDERS = {"finnhub", "marketstack", "alpha_vantage", "twelve_data", "yfinance"}
+
+
 @dataclass(frozen=True)
 class Settings:
     top_n: int = _int("TOP_N", 10)
@@ -58,6 +61,50 @@ class Settings:
     finnhub_ticker_news: bool = _bool("FINNHUB_TICKER_NEWS", True)
     alpha_vantage_key: str = os.getenv("ALPHA_VANTAGE_KEY", "")
     alpha_vantage_news_limit: int = _int("ALPHA_VANTAGE_NEWS_LIMIT", 50)
+
+    # Market data providers (Milestone B)
+    marketstack_api_key: str = os.getenv("MARKETSTACK_API_KEY", "")
+    marketstack_enabled: bool = _bool("MARKETSTACK_ENABLED", False)
+    market_data_providers: str = os.getenv("MARKET_DATA_PROVIDERS", "finnhub,alpha_vantage,yfinance")
+    market_history_lookback_days: int = _int("MARKET_HISTORY_LOOKBACK_DAYS", 35)
+    average_volume_sessions: int = _int("AVERAGE_VOLUME_SESSIONS", 20)
+    market_data_max_age_seconds: int = _int("MARKET_DATA_MAX_AGE_SECONDS", 900)
+
+    @property
+    def provider_list(self) -> list[str]:
+        """Parse MARKET_DATA_PROVIDERS into an ordered list."""
+        return [p.strip() for p in self.market_data_providers.split(",") if p.strip()]
+
+    def validate(self) -> None:
+        """Validate configuration at startup. Raises ValueError on invalid config."""
+        errors: list[str] = []
+
+        # Check provider names
+        for provider in self.provider_list:
+            if provider not in KNOWN_MARKET_PROVIDERS:
+                errors.append(f"Unknown market-data provider '{provider}'. Known: {sorted(KNOWN_MARKET_PROVIDERS)}")
+
+        # Check enabled providers have required config
+        for provider in self.provider_list:
+            if provider == "finnhub" and not self.finnhub_api_key:
+                errors.append("Provider 'finnhub' is enabled but FINNHUB_API_KEY is not set")
+            if provider == "alpha_vantage" and not self.alpha_vantage_key:
+                errors.append("Provider 'alpha_vantage' is enabled but ALPHA_VANTAGE_KEY is not set")
+            if provider == "marketstack" and not self.marketstack_api_key:
+                errors.append("Provider 'marketstack' is enabled but MARKETSTACK_API_KEY is not set")
+            if provider == "twelve_data" and not os.getenv("TWELVE_DATA_API_KEY", ""):
+                errors.append("Provider 'twelve_data' is enabled but TWELVE_DATA_API_KEY is not set")
+
+        # Check numeric ranges
+        if self.market_history_lookback_days <= 0:
+            errors.append(f"MARKET_HISTORY_LOOKBACK_DAYS must be positive, got {self.market_history_lookback_days}")
+        if self.average_volume_sessions <= 0:
+            errors.append(f"AVERAGE_VOLUME_SESSIONS must be positive, got {self.average_volume_sessions}")
+        if self.market_data_max_age_seconds <= 0:
+            errors.append(f"MARKET_DATA_MAX_AGE_SECONDS must be positive, got {self.market_data_max_age_seconds}")
+
+        if errors:
+            raise ValueError("Configuration validation failed:\n  - " + "\n  - ".join(errors))
 
     def ensure_paths(self) -> None:
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)

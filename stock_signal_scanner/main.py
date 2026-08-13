@@ -10,6 +10,7 @@ from stock_signal_scanner.analysis.dedupe import dedupe_articles
 from stock_signal_scanner.analysis.scorer import StockSignal, rank_signals, score_stock
 from stock_signal_scanner.analysis.theme_classifier import classify_themes
 from stock_signal_scanner.analysis.ticker_mapper import map_text_to_tickers
+from stock_signal_scanner.clock import new_run_id
 from stock_signal_scanner.collectors.http_tracker import HttpTracker
 from stock_signal_scanner.collectors.market_data import MarketDataCollector
 from stock_signal_scanner.collectors.multi_source import collect_all
@@ -25,6 +26,7 @@ LOGGER = logging.getLogger(__name__)
 def setup_logging() -> None:
     from stock_signal_scanner.config import PROJECT_ROOT
     settings.ensure_paths()
+    settings.validate()
     today = datetime.now(CST).strftime("%Y-%m-%d")
     dated_log = str(PROJECT_ROOT / "logs" / f"log_{today}.log")
     logging.basicConfig(
@@ -35,7 +37,7 @@ def setup_logging() -> None:
 
 
 def run_once() -> list[StockSignal]:
-    run_id = datetime.now(CST).strftime("%Y%m%dT%H%M%SZ")
+    run_id = new_run_id()
     LOGGER.info("Starting signal scan run_id=%s", run_id)
     db = Database(settings.database_path)
 
@@ -48,10 +50,17 @@ def run_once() -> list[StockSignal]:
     LOGGER.info("Mapping articles to tickers")
     grouped = _group_articles_by_ticker(articles)
     LOGGER.info("Mapped ticker_count=%s tickers=%s", len(grouped), ",".join(sorted(grouped)))
-    market = MarketDataCollector().fetch_many(set(grouped))
+    market_collector = MarketDataCollector()
+    market = market_collector.fetch_many(set(grouped))
     signals = _build_signals(grouped, market)
     watchlist = rank_signals(signals, settings.top_n)
     watchlist = LocalAiVerifier(settings).enrich_signals(watchlist, grouped)
+
+    # Persist market snapshots with provenance
+    for _ticker, snapshot in market.items():
+        db.save_market_snapshot(run_id, snapshot)
+    for ticker, (provider, bars) in market_collector.collected_bars.items():
+        db.save_market_bars(ticker, provider, bars)
 
     db.save_signals(run_id, watchlist)
     db.save_watchlist(run_id, watchlist)

@@ -9,7 +9,7 @@ so you can decide which sources to keep or drop.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from urllib.parse import urlparse
 
 import httpx
@@ -107,7 +107,7 @@ def tracked_get(source: str, url: str, **kwargs) -> httpx.Response:
         response = httpx.get(url, **kwargs)
         tracker.record(source, url, response.status_code)
         return response
-    except httpx.HTTPError as exc:
+    except httpx.HTTPError:
         tracker.record(source, url, 0)
         raise
 

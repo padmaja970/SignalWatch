@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from stock_signal_scanner.collectors.market_data import MarketSnapshot
+from stock_signal_scanner.collectors.field_merger import MergedSnapshot
 from stock_signal_scanner.collectors.rss_news import Article
 
 CATALYST_THEMES = {"earnings", "biotech/FDA"}
@@ -27,11 +27,22 @@ class StockSignal:
     ai_summary: str = ""
 
 
+T = float | int | str | None
+
+
+def _fv(market: MergedSnapshot | None, field_name: str) -> T:
+    """Helper: get .value from a FieldValue on MergedSnapshot, or None."""
+    if market is None:
+        return None
+    fv = getattr(market, field_name, None)
+    return fv.value if fv is not None else None
+
+
 def score_stock(
     ticker: str,
     articles: list[Article],
     themes: list[str],
-    market: MarketSnapshot | None,
+    market: MergedSnapshot | None,
     min_market_cap: int,
     min_avg_volume: int,
     allow_penny_stocks: bool = False,
@@ -58,26 +69,34 @@ def score_stock(
     }
     raw_score = sum(components.values())
     score = round(max(0.0, min(10.0, raw_score)), 1)
+
+    company_name = _fv(market, "company_name")
+    price = _fv(market, "price")
+    daily_change = _fv(market, "daily_change_pct")
+    market_cap = _fv(market, "market_cap")
+    avg_volume = _fv(market, "avg_volume_20d")
+
     return StockSignal(
         ticker=ticker,
-        company_name=(market.company_name if market else ticker) or ticker,
+        company_name=str(company_name) if company_name else ticker,
         score=score,
-        price=market.price if market else None,
-        daily_change_pct=market.daily_change_pct if market else None,
+        price=float(price) if price is not None else None,
+        daily_change_pct=float(daily_change) if daily_change is not None else None,
         relative_volume=market.relative_volume if market else None,
         themes=sorted(set(themes)),
         reason=_build_reason(articles, themes, market, components),
         source_links=source_links,
-        market_cap=market.market_cap if market else None,
-        avg_volume=market.avg_volume if market else None,
+        market_cap=int(market_cap) if market_cap is not None else None,
+        avg_volume=int(avg_volume) if avg_volume is not None else None,
         components=components,
     )
 
 
-def _momentum_score(market: MarketSnapshot | None) -> float:
-    if market is None or market.daily_change_pct is None:
+def _momentum_score(market: MergedSnapshot | None) -> float:
+    change = _fv(market, "daily_change_pct")
+    if change is None:
         return 0.0
-    change = market.daily_change_pct
+    change = float(change)
     if change >= 6:
         return 1.7
     if change >= 3:
@@ -89,7 +108,7 @@ def _momentum_score(market: MarketSnapshot | None) -> float:
     return 0.0
 
 
-def _volume_score(market: MarketSnapshot | None) -> float:
+def _volume_score(market: MergedSnapshot | None) -> float:
     rel_volume = market.relative_volume if market else None
     if rel_volume is None:
         return 0.0
@@ -103,7 +122,7 @@ def _volume_score(market: MarketSnapshot | None) -> float:
 
 
 def _risk_penalty(
-    market: MarketSnapshot | None,
+    market: MergedSnapshot | None,
     min_market_cap: int,
     min_avg_volume: int,
     allow_penny_stocks: bool,
@@ -111,21 +130,30 @@ def _risk_penalty(
     penalty = 0.0
     if market is None:
         return -1.0
-    if market.market_cap is not None and market.market_cap < min_market_cap:
+
+    market_cap = _fv(market, "market_cap")
+    if market_cap is not None and int(market_cap) < min_market_cap:
         penalty -= 0.8
-    if market.avg_volume is not None and market.avg_volume < min_avg_volume:
+
+    avg_vol = _fv(market, "avg_volume_20d")
+    if avg_vol is not None and int(avg_vol) < min_avg_volume:
         penalty -= 0.7
-    if not allow_penny_stocks and market.price is not None and market.price < 5:
+
+    price = _fv(market, "price")
+    if not allow_penny_stocks and price is not None and float(price) < 5:
         penalty -= 0.8
-    if market.daily_change_pct is not None and abs(market.daily_change_pct) > 18:
+
+    change = _fv(market, "daily_change_pct")
+    if change is not None and abs(float(change)) > 18:
         penalty -= 0.7
+
     return max(-2.0, penalty)
 
 
 def _build_reason(
     articles: list[Article],
     themes: list[str],
-    market: MarketSnapshot | None,
+    market: MergedSnapshot | None,
     components: dict[str, float],
 ) -> str:
     bits = [f"{len(articles)} relevant headline(s)"]
@@ -133,8 +161,9 @@ def _build_reason(
         bits.append("themes: " + ", ".join(sorted(set(themes))[:3]))
     if market and market.relative_volume:
         bits.append(f"relative volume {market.relative_volume:.1f}x")
-    if market and market.daily_change_pct is not None:
-        bits.append(f"daily move {market.daily_change_pct:+.1f}%")
+    change = _fv(market, "daily_change_pct")
+    if change is not None:
+        bits.append(f"daily move {float(change):+.1f}%")
     if components.get("risk_penalty", 0) < 0:
         bits.append("risk filters reduced score")
     return "; ".join(bits) + "."

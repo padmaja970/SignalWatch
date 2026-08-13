@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import logging
 
+from stock_signal_scanner.analysis.ticker_mapper import KNOWN_TICKERS
 from stock_signal_scanner.collectors.alpha_vantage_collector import AlphaVantageCollector
 from stock_signal_scanner.collectors.finnhub_collector import FinnhubCollector
 from stock_signal_scanner.collectors.newsapi_collector import NewsApiCollector
 from stock_signal_scanner.collectors.rss_news import Article, RssNewsCollector
-from stock_signal_scanner.analysis.ticker_mapper import KNOWN_TICKERS
 from stock_signal_scanner.config import Settings
 
 LOGGER = logging.getLogger(__name__)

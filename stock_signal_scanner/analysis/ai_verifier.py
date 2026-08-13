@@ -62,7 +62,7 @@ class LocalAiVerifier:
         )
         response.raise_for_status()
         data = response.json()
-        return data.get("message", {}).get("content", "").strip()
+        return str(data.get("message", {}).get("content", "").strip())
 
 
 def _build_prompt(signal: StockSignal, articles: list[Article]) -> str:

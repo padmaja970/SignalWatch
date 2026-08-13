@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SignalWatch — Event Intelligence Product & Build Plan</title>
+  <style>
+    :root {
+      --bg:#0b0f15; --panel:#141a23; --panel2:#1b2431; --border:#2d3745;
+      --text:#d4d9e1; --muted:#8f9aaa; --white:#f6f8fa; --blue:#58a6ff;
+      --cyan:#39c5cf; --green:#46c66b; --yellow:#e0b44c; --red:#f06464;
+      --purple:#bc8cff;
+    }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; background:var(--bg); color:var(--text); font:15px/1.62 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    a { color:var(--blue); }
+    main { max-width:1200px; margin:auto; padding:2rem 1.2rem 4rem; }
+    h1,h2,h3,h4 { color:var(--white); line-height:1.25; }
+    h1 { margin:.1rem 0 .45rem; font-size:clamp(1.9rem,4vw,2.8rem); }
+    h2 { margin:2.7rem 0 1rem; padding-top:.4rem; font-size:1.55rem; border-bottom:1px solid var(--border); padding-bottom:.55rem; }
+    h3 { margin:1.35rem 0 .45rem; font-size:1.13rem; }
+    h4 { margin:1rem 0 .35rem; }
+    p { margin:.45rem 0 .9rem; }
+    code { color:#d7b5ff; background:#111823; padding:.08rem .3rem; border-radius:4px; }
+    pre { margin:.8rem 0; padding:1rem; overflow:auto; border:1px solid var(--border); border-radius:9px; background:#0e141d; color:#c9d8e8; }
+    pre code { background:none; padding:0; color:inherit; }
+    ul,ol { padding-left:1.3rem; margin:.45rem 0 .8rem; }
+    li { margin:.25rem 0; }
+    .eyebrow { color:var(--cyan); text-transform:uppercase; letter-spacing:.13em; font-weight:800; font-size:.75rem; }
+    .subtitle { color:var(--muted); font-size:1.05rem; max-width:850px; }
+    .hero { background:linear-gradient(135deg,#142136,#101821 55%,#13251f); border:1px solid #33445d; border-radius:14px; padding:1.5rem; }
+    .callout { margin:1rem 0; padding:1rem 1.1rem; border-radius:9px; border:1px solid #355b85; background:#111f31; }
+    .warning { border-color:#775c22; background:#29220f; }
+    .success { border-color:#24613a; background:#11271a; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(285px,1fr)); gap:1rem; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:1rem 1.05rem; }
+    .card h3 { margin-top:0; }
+    .metric { color:var(--white); font-weight:750; font-size:1.15rem; }
+    .muted { color:var(--muted); }
+    .tag { display:inline-block; margin:.08rem .2rem .08rem 0; padding:.15rem .48rem; border-radius:999px; font-size:.73rem; font-weight:750; background:var(--panel2); color:var(--muted); }
+    .p0 { background:#48201f; color:#ffb4ab; } .p1 { background:#473613; color:#f5d06f; }
+    .p2 { background:#153a28; color:#83e2a8; } .phase { background:#172d4d; color:#84bdff; }
+    .toc { margin:1rem 0 1.8rem; padding:1rem 1.1rem; background:var(--panel); border:1px solid var(--border); border-radius:10px; columns:2 320px; }
+    .toc a { display:block; padding:.15rem 0; text-decoration:none; }
+    .table-wrap { overflow:auto; border:1px solid var(--border); border-radius:10px; margin:.75rem 0 1.2rem; }
+    table { width:100%; min-width:680px; border-collapse:collapse; background:var(--panel); }
+    th,td { padding:.65rem .75rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { color:var(--muted); background:var(--panel2); font-size:.74rem; text-transform:uppercase; letter-spacing:.055em; }
+    tr:last-child td { border-bottom:0; }
+    .flow { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; margin:.9rem 0; }
+    .flow span { padding:.5rem .7rem; border:1px solid var(--border); background:var(--panel); border-radius:7px; font-weight:650; }
+    .flow b { color:var(--blue); }
+    .timeline { list-style:none; padding:0; counter-reset:phase; }
+    .timeline > li { counter-increment:phase; position:relative; margin:0 0 .8rem; padding:1rem 1rem 1rem 3.5rem; border:1px solid var(--border); border-radius:9px; background:var(--panel); }
+    .timeline > li::before { content:counter(phase); position:absolute; left:1rem; top:1rem; width:1.7rem; height:1.7rem; border-radius:50%; color:#06101d; background:var(--blue); font-weight:850; text-align:center; line-height:1.7rem; }
+    .timeline strong { color:var(--white); }
+    .checklist { list-style:none; padding-left:0; }
+    .checklist li { position:relative; padding-left:1.45rem; }
+    .checklist li::before { content:"✓"; position:absolute; left:0; color:var(--green); font-weight:800; }
+    footer { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--border); color:var(--muted); text-align:center; font-size:.84rem; }
+    @media (max-width:700px) { main { padding:1rem .75rem 3rem; } .hero { padding:1.1rem; } }
+  </style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow">Product and engineering blueprint</div>
+    <h1>SignalWatch Event Intelligence Platform</h1>
+    <p class="subtitle">A complete plan to evolve the current news watchlist scanner into an explainable, LevelFields-style event intelligence product that detects corporate catalysts, measures historical reactions, ranks current opportunities, and sends evidence-backed alerts.</p>
+    <div class="callout success"><strong>Product promise:</strong> Tell users what happened, which company is directly affected, how reliable the evidence is, how comparable events performed historically, and whether the current market reaction confirms the event.</div>
+  </header>
+
+  <nav class="toc" aria-label="Contents">
+    <a href="#position">1. Product position</a>
+    <a href="#experience">2. Target user experience</a>
+    <a href="#taxonomy">3. Event taxonomy</a>
+    <a href="#architecture">4. Target architecture</a>
+    <a href="#components">5. Intelligence components</a>
+    <a href="#history">6. Historical scenario engine</a>
+    <a href="#ranking">7. Ranking model</a>
+    <a href="#codebase">8. Current-code migration</a>
+    <a href="#database">9. Data model</a>
+    <a href="#web">10. Web application</a>
+    <a href="#alerts">11. Alerting</a>
+    <a href="#ai">12. AI strategy</a>
+    <a href="#sources">13. Data-source strategy</a>
+    <a href="#trust">14. Security and compliance</a>
+    <a href="#roadmap">15. Delivery roadmap</a>
+    <a href="#team">16. Team and costs</a>
+    <a href="#metrics">17. Success metrics</a>
+    <a href="#risks">18. Risks and controls</a>
+    <a href="#backlog">19. Immediate backlog</a>
+    <a href="#acceptance">20. Product acceptance criteria</a>
+  </nav>
+
+  <section id="position">
+    <h2>1. Product position</h2>
+    <p>SignalWatch should be an <strong>explainable catalyst-research platform</strong>, not a generic AI stock picker and not a brokerage execution system.</p>
+    <div class="grid">
+      <article class="card"><h3>Customer problem</h3><p>Investors must monitor filings, press releases, financial news, FDA actions, prices, volume, and prior outcomes across thousands of companies.</p></article>
+      <article class="card"><h3>SignalWatch solution</h3><p>Normalize those sources into verified corporate events, attach historical context, show the evidence and uncertainty, and notify users when their criteria are met.</p></article>
+      <article class="card"><h3>Differentiation</h3><p>Independent-source corroboration, transparent entity mapping, auditable scoring, honest outcome tracking, and a simpler lower-cost research workflow.</p></article>
+    </div>
+    <div class="callout"><strong>Category benchmark:</strong> LevelFields publicly describes monitoring roughly 6,300 companies, approximately 24 event categories, and five years of historical reactions. SignalWatch should begin with a narrower, higher-precision event set and expand only after measured quality is acceptable.</div>
+  </section>
+
+  <section id="experience">
+    <h2>2. Target user experience</h2>
+    <p>Each detected event becomes a structured, inspectable event card rather than a bare ticker recommendation.</p>
+    <pre><code>NVDA — Major Product Launch
+
+Detected: 8:17 AM CT
+Directional hypothesis: Bullish
+Event confidence: 92%
+Evidence quality: High
+Market confirmation: Moderate
+
+Event
+Nvidia announced a new data-center GPU platform.
+
+Evidence
+• Nvidia investor-relations release
+• SEC 8-K
+• Independent financial-news confirmation
+
+Current reaction
+• Price: +2.8%
+• Relative volume: 1.7x
+• Sector-adjusted return: +2.1%
+
+Historical scenario
+• Comparable events: 43
+• 1-day win rate: 63%
+• Median 5-day excess return: +2.6%
+• Maximum historical adverse excursion: -7.2%</code></pre>
+    <p>The interface must label hypotheses, backtests, missing data, and uncertainty. It must never present historical probability as a guaranteed future return.</p>
+  </section>
+
+  <section id="taxonomy">
+    <h2>3. Event taxonomy</h2>
+    <h3>MVP: six high-precision event families</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Event</th><th>Primary evidence</th><th>Typical direction</th><th>Required facts</th></tr></thead>
+      <tbody>
+        <tr><td>Earnings beat/miss</td><td>8-K and earnings release</td><td>Bullish/bearish</td><td>Reported values, consensus if licensed, fiscal period</td></tr>
+        <tr><td>Guidance raised/cut</td><td>Earnings release and 8-K</td><td>Bullish/bearish</td><td>Previous range, new range, metric and period</td></tr>
+        <tr><td>Share buyback</td><td>8-K and company release</td><td>Usually bullish</td><td>Authorization size, percent of market cap, expiration</td></tr>
+        <tr><td>Dividend increase/cut</td><td>8-K and company release</td><td>Bullish/bearish</td><td>Previous dividend, new dividend, record/payment dates</td></tr>
+        <tr><td>Executive appointment/departure</td><td>8-K and company release</td><td>Context-dependent</td><td>Role, person, effective date, interim/permanent status</td></tr>
+        <tr><td>FDA approval/rejection</td><td>FDA, company release, 8-K</td><td>Bullish/bearish</td><td>Drug/device, indication, decision type, conditions</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Release 2</h3>
+    <p>Material contracts, mergers and acquisitions, activist filings, insider purchases, layoffs/restructuring, analyst rating changes, index additions/removals, product launches, litigation/regulatory actions, and clinical-trial results.</p>
+    <h3>Release 3</h3>
+    <p>Government policy exposure, supply-chain disruptions, cybersecurity incidents, geopolitical exposure, competitive announcements, industry-wide thematic events, and carefully labeled rumors.</p>
+    <div class="warning callout"><strong>Precision rule:</strong> Do not launch 24 event types at once. Each event requires a schema, authoritative sources, detection logic, validation rules, historical cohort definition, test set, and measured precision.</div>
+  </section>
+
+  <section id="architecture">
+    <h2>4. Target architecture</h2>
+    <p>Build a modular Python application first. Split into services only when volume, scaling, or team ownership requires it.</p>
+    <div class="flow" aria-label="Processing flow">
+      <span>Sources</span><b>→</b><span>Raw ingestion</span><b>→</b><span>Normalization</span><b>→</b><span>Story clustering</span><b>→</b><span>Entity resolution</span><b>→</b><span>Event extraction</span><b>→</b><span>Verification</span><b>→</b><span>Market enrichment</span><b>→</b><span>Scenario analytics</span><b>→</b><span>Ranking</span><b>→</b><span>Dashboard & alerts</span><b>→</b><span>Outcome measurement</span>
+    </div>
+    <div class="grid">
+      <article class="card"><h3>Application core</h3><ul><li>Python 3.12+</li><li>FastAPI</li><li>SQLAlchemy</li><li>Alembic migrations</li><li>Pydantic data contracts</li></ul></article>
+      <article class="card"><h3>Data and jobs</h3><ul><li>PostgreSQL for hosted product</li><li>SQLite retained for local edition</li><li>Redis for caching/queues</li><li>Celery, Dramatiq, or RQ workers</li><li>Durable scheduled jobs</li></ul></article>
+      <article class="card"><h3>Web product</h3><ul><li>Next.js/React</li><li>Responsive dashboard</li><li>Server-rendered public content</li><li>Stripe subscriptions</li><li>Email, Telegram and browser alerts</li></ul></article>
+    </div>
+  </section>
+
+  <section id="components">
+    <h2>5. Intelligence components</h2>
+    <h3>5.1 Ingestion</h3>
+    <p>Collect SEC filings, FDA actions, official press releases, licensed news, market prices/volume, company reference data, and corporate actions. Preserve provider, original URL, source publication time, retrieval time, provider-supplied ticker, content hash, raw payload reference, and licensing/retention class.</p>
+
+    <h3>5.2 Story clustering</h3>
+    <p>Upgrade title deduplication into event-level clustering. One company release, one independent report, and five syndicated copies should become a single cluster with two meaningful evidence origins—not seven independent sources.</p>
+    <ul>
+      <li>Canonicalize URLs and publishers.</li>
+      <li>Detect syndication and republishing relationships.</li>
+      <li>Use title, entity, time, fact and semantic similarity.</li>
+      <li>Retain every document but nominate primary and independent confirming sources.</li>
+    </ul>
+
+    <h3>5.3 Entity resolution</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Association evidence</th><th>Suggested confidence</th><th>Treatment</th></tr></thead>
+      <tbody>
+        <tr><td>Official filing CIK mapped to security</td><td>1.00</td><td>Direct</td></tr>
+        <tr><td>Company investor-relations release</td><td>0.98</td><td>Direct</td></tr>
+        <tr><td>Explicit ticker mention</td><td>0.95</td><td>Direct</td></tr>
+        <tr><td>Exact company-name mention</td><td>0.90</td><td>Direct after ambiguity checks</td></tr>
+        <tr><td>Licensed provider entity tag</td><td>0.80</td><td>Validate against text</td></tr>
+        <tr><td>Theme/industry inference only</td><td>0.25</td><td>Related candidate, never direct evidence</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>5.4 Event extraction and validation</h3>
+    <p>Every event type gets an explicit schema. AI may propose values, but validators must reject malformed or unsupported facts.</p>
+    <pre><code>{
+  "event_type": "guidance_raised",
+  "ticker": "NVDA",
+  "event_time": "2026-08-12T07:15:00-05:00",
+  "direction": "bullish",
+  "confidence": 0.92,
+  "facts": {
+    "previous_revenue_guidance": 25.0,
+    "new_revenue_guidance": 28.0,
+    "currency": "USD",
+    "unit": "billion"
+  },
+  "evidence_ids": [101, 104],
+  "independent_source_count": 2
+}</code></pre>
+
+    <h3>5.5 Market enrichment</h3>
+    <p>Attach the price immediately before the event, first eligible price after it, prior close, current price, current and average volume, relative volume, market cap, industry/sector, SPY and sector returns, and field-level source/timestamp metadata.</p>
+    <p>Market providers must return partial snapshots. A merge policy fills missing fields without overwriting a higher-quality value. No provider may terminate fallback merely because it returned a price but omitted volume.</p>
+  </section>
+
+  <section id="history">
+    <h2>6. Historical scenario engine</h2>
+    <p>This is the central defensible asset. It converts detected events into reproducible historical evidence.</p>
+    <h3>Event-time policy</h3>
+    <ul>
+      <li><strong>Pre-market event:</strong> use that session's open as the first tradable reference.</li>
+      <li><strong>Market-hours event:</strong> use the first complete eligible bar after publication.</li>
+      <li><strong>After-hours event:</strong> use the next session's open.</li>
+      <li><strong>Unknown event time:</strong> exclude from intraday studies or use the next session with a warning.</li>
+      <li>Use only information available at detection time for cohort selection.</li>
+    </ul>
+    <h3>Outcome horizons</h3>
+    <p>Calculate 30-minute, session-close, 1-day, 2-day, 5-day, 10-day and 20-day outcomes, including raw return, SPY excess return, sector-adjusted return, maximum favorable excursion, maximum adverse excursion, volume response and volatility response.</p>
+    <h3>Comparable cohorts</h3>
+    <p>Filter historical events by event type, direction, sector, market-cap range, event magnitude, market regime, pre-event momentum, volatility and source confidence. Avoid comparing fundamentally dissimilar companies merely because they share a broad event label.</p>
+    <h3>Displayed statistics</h3>
+    <ul>
+      <li>Sample size and date coverage</li>
+      <li>Win rate with a clearly defined outcome</li>
+      <li>Mean, median and percentile returns</li>
+      <li>Standard deviation and confidence interval</li>
+      <li>Maximum drawdown/adverse excursion</li>
+      <li>Best and worst outcomes</li>
+      <li>Benchmark-relative performance</li>
+      <li>Data completeness and cohort similarity</li>
+    </ul>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Sample size</th><th>Display rule</th></tr></thead>
+      <tbody><tr><td>&lt; 10</td><td>Insufficient historical evidence</td></tr><tr><td>10–29</td><td>Low statistical confidence</td></tr><tr><td>30–99</td><td>Moderate confidence</td></tr><tr><td>100+</td><td>Stronger confidence; still not predictive certainty</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section id="ranking">
+    <h2>7. Ranking model</h2>
+    <p>Do not hide all behavior in one score. Show three independently auditable dimensions and a derived research rank.</p>
+    <div class="grid">
+      <article class="card"><h3>Event confidence</h3><ul><li>Primary-source strength</li><li>Direct entity association</li><li>Cross-source agreement</li><li>Fact completeness</li><li>Syndication quality</li><li>Timestamp confidence</li></ul></article>
+      <article class="card"><h3>Historical setup</h3><ul><li>Sample size</li><li>Win rate</li><li>Median excess return</li><li>Adverse excursion</li><li>Outcome consistency</li><li>Cohort similarity</li></ul></article>
+      <article class="card"><h3>Market confirmation</h3><ul><li>Price response</li><li>Relative volume</li><li>Sector-relative movement</li><li>Liquidity</li><li>Volatility/spread</li><li>Already-priced-in risk</li></ul></article>
+    </div>
+    <pre><code>Event confidence:       94%
+Historical setup:       72/100
+Market confirmation:    61/100
+Overall research rank:  78/100</code></pre>
+    <p>The exact components, weights, missing-data treatment and source fields must be visible to the user.</p>
+  </section>
+
+  <section id="codebase">
+    <h2>8. Migration from the current codebase</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Current area</th><th>Decision</th><th>Target change</th></tr></thead>
+      <tbody>
+        <tr><td><code>collectors/</code></td><td>Preserve pattern</td><td>Add typed provider contracts, raw payload capture, field timestamps, commercial-use metadata and authoritative sources.</td></tr>
+        <tr><td><code>analysis/dedupe.py</code></td><td>Expand</td><td>Implement document dedupe plus story/event clustering and syndication detection.</td></tr>
+        <tr><td><code>analysis/theme_classifier.py</code></td><td>Replace</td><td>Create EventDefinition, EventCandidate, EventFact, EventClassifier and EventValidator abstractions.</td></tr>
+        <tr><td><code>analysis/ticker_mapper.py</code></td><td>Redesign</td><td>Replace broad basket expansion with evidence-aware entity resolution and explicit related-company inference.</td></tr>
+        <tr><td><code>collectors/market_data.py</code></td><td>Redesign</td><td>Merge partial snapshots, add daily/intraday bars, average volume, timestamps, quality flags and field provenance.</td></tr>
+        <tr><td><code>analysis/scorer.py</code></td><td>Split</td><td>Separate event confidence, historical setup, market confirmation and final ranking.</td></tr>
+        <tr><td><code>analysis/ai_verifier.py</code></td><td>Harden</td><td>Use structured responses, schema validation, prompt/model versioning and evidence-only summarization.</td></tr>
+        <tr><td><code>analysis/accuracy_reviewer.py</code></td><td>Replace</td><td>Calculate event-time forward returns and benchmark-relative outcomes at defined horizons.</td></tr>
+        <tr><td><code>storage/database.py</code></td><td>Migrate</td><td>Add Alembic-managed schema; retain SQLite locally and introduce PostgreSQL for hosted deployment.</td></tr>
+        <tr><td><code>notifiers/</code></td><td>Expand</td><td>Add event lifecycle updates, user rules, delivery dedupe, retries and delivery audit records.</td></tr>
+        <tr><td><code>main.py</code></td><td>Decompose</td><td>Create explicit pipeline stages and independently testable application services.</td></tr>
+        <tr><td><code>scheduler.py</code></td><td>Retain locally</td><td>Use a durable job queue/scheduler for hosted operation.</td></tr>
+        <tr><td>Static HTML reports</td><td>Retain for operations</td><td>Add an authenticated API and interactive web dashboard for customers.</td></tr>
+      </tbody>
+    </table></div>
+    <pre><code>ingest_documents()
+cluster_stories()
+detect_events()
+resolve_entities()
+verify_events()
+enrich_market_data()
+compute_scenario_context()
+rank_opportunities()
+dispatch_alerts()
+schedule_outcome_jobs()</code></pre>
+  </section>
+
+  <section id="database">
+    <h2>9. Data model</h2>
+    <p>Core hosted tables:</p>
+    <pre><code>companies                 securities
+data_providers            raw_documents
+document_entities         story_clusters
+cluster_documents         event_definitions
+event_instances           event_facts
+event_evidence            market_snapshots
+daily_bars                intraday_bars
+event_outcomes            scenario_statistics
+signal_rankings           users
+subscriptions             watchlists
+alert_rules               alert_deliveries
+audit_log</code></pre>
+    <h3>Event versioning</h3>
+    <p>Store event type, company/security, event time, first-seen time, confirmation time, directional hypothesis, confidence, primary source, status and version. Preserve history when a rumor becomes confirmed, values are corrected, or direction changes.</p>
+    <h3>Required constraints and indexes</h3>
+    <ul>
+      <li>Unique provider/document identifiers and content hashes</li>
+      <li>Unique event-outcome key by event and horizon</li>
+      <li>Indexes on ticker, company, event type, event time and first-seen time</li>
+      <li>Idempotency keys for ingestion, ranking and alert delivery</li>
+      <li>Foreign-key integrity for all evidence and outcome records</li>
+    </ul>
+  </section>
+
+  <section id="web">
+    <h2>10. Web application</h2>
+    <div class="grid">
+      <article class="card"><h3>Today's events</h3><p>Ranked cards with bullish/bearish/uncertain filters, event type, sector, market cap, freshness, evidence and data-quality badges.</p></article>
+      <article class="card"><h3>Event detail</h3><p>Structured facts, source timeline, evidence, market reaction, historical distribution, comparable events and uncertainty.</p></article>
+      <article class="card"><h3>Scenario explorer</h3><p>Compare event types and cohorts across multiple horizons, sample sizes, sectors, market-cap bands and benchmarks.</p></article>
+      <article class="card"><h3>Alert builder</h3><p>Select events, watchlists, sectors, capitalization, confidence, historical evidence, volume thresholds and delivery channels.</p></article>
+      <article class="card"><h3>Outcome dashboard</h3><p>Every prior alert, forward returns, benchmark-adjusted outcomes, failures, drawdowns and calibration by confidence band.</p></article>
+      <article class="card"><h3>Operations console</h3><p>Provider health, pending review, extraction failures, duplicate clusters, corrections, job status and delivery errors.</p></article>
+    </div>
+  </section>
+
+  <section id="alerts">
+    <h2>11. Alerting</h2>
+    <p>Begin with email, Telegram and browser notifications. Add SMS, mobile push, Slack, Discord and webhooks later.</p>
+    <pre><code>candidate → verified → alerted → updated → outcome_pending → closed</code></pre>
+    <ul>
+      <li>Do not issue a fresh alert whenever another publisher repeats the same event.</li>
+      <li>Send evidence or fact updates against the existing event.</li>
+      <li>Deduplicate by user, event and rule.</li>
+      <li>Support quiet hours, summaries, throttling and priority thresholds.</li>
+      <li>Record delivery attempt, provider response, retry and user interaction.</li>
+    </ul>
+  </section>
+
+  <section id="ai">
+    <h2>12. AI strategy</h2>
+    <div class="grid">
+      <article class="card"><h3>Use AI for</h3><ul class="checklist"><li>Event candidate extraction</li><li>Structured fact extraction</li><li>Evidence summarization</li><li>Contradiction detection</li><li>Entity suggestions</li><li>Readable explanations</li></ul></article>
+      <article class="card"><h3>Use deterministic code for</h3><ul class="checklist"><li>Financial calculations</li><li>Event-time rules</li><li>Market returns</li><li>CIK/security mappings</li><li>Score calculations</li><li>Alert thresholds</li><li>Statistical backtests</li></ul></article>
+    </div>
+    <p>Persist model/version, prompt version, input evidence IDs, raw structured response, validation outcome and latency. Prefer schema-constrained JSON; never depend on prose parsing such as <code>Confidence: High</code>.</p>
+  </section>
+
+  <section id="sources">
+    <h2>13. Data-source strategy</h2>
+    <h3>Development and internal validation</h3>
+    <ul>
+      <li>SEC EDGAR for filings and company facts</li>
+      <li>FDA official data</li>
+      <li>Official company investor-relations releases</li>
+      <li>Low-cost market-data API for price/volume experiments</li>
+      <li>Existing RSS/news sources for discovery</li>
+      <li>Optional low-cost entity-tagged financial-news trial</li>
+    </ul>
+    <h3>Commercial beta requirements</h3>
+    <p>Obtain written rights covering customer-facing display, storage, derived analytics, alerts, historical backtests, user count, headline/snippet display, attribution and post-cancellation retention. A paid API subscription does not automatically grant redistribution rights.</p>
+    <div class="warning callout"><strong>No scraping strategy:</strong> Do not scrape subscription websites. Integrate licensed APIs or first-party public sources and retain only the content permitted by each agreement.</div>
+  </section>
+
+  <section id="trust">
+    <h2>14. Security, compliance and trust</h2>
+    <ul class="checklist">
+      <li>Remove secrets from source control and rotate exposed keys.</li>
+      <li>Encrypt stored credentials and personal data.</li>
+      <li>Add authentication, authorization and audit logging.</li>
+      <li>Define retention, deletion, incident and backup policies.</li>
+      <li>Publish methodology, limitations and correction history.</li>
+      <li>Label hypothetical/backtested results prominently.</li>
+      <li>Separate strategy results from actual investor returns.</li>
+      <li>Avoid personalized portfolio recommendations initially.</li>
+      <li>Obtain financial-services counsel and data-license review before launch.</li>
+      <li>Add Terms of Use, Privacy Policy and risk disclosures.</li>
+    </ul>
+    <p>A “not financial advice” footer alone does not establish an appropriate regulatory position.</p>
+  </section>
+
+  <section id="roadmap">
+    <h2>15. Delivery roadmap</h2>
+    <ol class="timeline">
+      <li><strong>Phase 0 — Engineering foundation (1–2 weeks)</strong><br><span class="tag p0">P0</span> Sanitize and initialize Git, protect secrets, add CI/lint/type checks, inject configuration, introduce migrations, define provider interfaces and fixtures.<br><em>Exit:</em> reproducible build and automated test pipeline.</li>
+      <li><strong>Phase 1 — Trustworthy market data (2–3 weeks)</strong><br><span class="tag p0">P0</span> Add a licensed provider, merge partial fields, store bars, compute average/relative volume, and attach quality/provenance metadata.<br><em>Exit:</em> at least 95% completeness for price, previous close, current volume and 20-day average volume across supported liquid US tickers.</li>
+      <li><strong>Phase 2 — Event model and authoritative sources (3–5 weeks)</strong><br><span class="tag p0">P0</span> Build company/security master, integrate SEC/FDA/releases, implement schemas for six events, evidence-aware entity resolution and story clustering.<br><em>Exit:</em> at least 90% manually reviewed precision for structured MVP event types.</li>
+      <li><strong>Phase 3 — Historical outcome engine (4–6 weeks)</strong><br><span class="tag p0">P0</span> Backfill events and bars, enforce event-time policies, calculate forward/benchmark returns, form cohorts and validate samples.<br><em>Exit:</em> reproducible statistics with no known look-ahead bias.</li>
+      <li><strong>Phase 4 — Internal web product (4–6 weeks)</strong><br><span class="tag p1">P1</span> Build API, event dashboard, event details, scenario explorer, filters, watchlists and correction workflow.<br><em>Exit:</em> an event can be fully investigated without database or static-file access.</li>
+      <li><strong>Phase 5 — Alerts and private beta (3–4 weeks)</strong><br><span class="tag p1">P1</span> Add accounts, alert rules, email/Telegram, lifecycle dedupe and 20–50 beta users.<br><em>Exit:</em> timely non-duplicative alerts with measured usefulness and false-positive feedback.</li>
+      <li><strong>Phase 6 — Commercial beta (3–5 weeks)</strong><br><span class="tag p1">P1</span> Secure data rights, integrate Stripe and entitlements, publish policies/methodology, add onboarding and support processes.<br><em>Exit:</em> first customers can safely subscribe and use the product.</li>
+      <li><strong>Phase 7 — Breadth expansion (6–12 months, ongoing)</strong><br><span class="tag p2">P2</span> Expand 6→12→24 events, intraday outcomes, advanced cohorts, push/SMS, options overlays, strategy portfolios, paper tracking, team accounts and APIs.</li>
+    </ol>
+  </section>
+
+  <section id="team">
+    <h2>16. Team, duration and costs</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Role</th><th>Primary ownership</th></tr></thead>
+      <tbody><tr><td>Product/CEO</td><td>Customer discovery, positioning, licensing and roadmap</td></tr><tr><td>Backend/data engineer</td><td>Ingestion, event pipeline, storage, jobs and APIs</td></tr><tr><td>Quant/data scientist</td><td>Event definitions, historical methodology and validation</td></tr><tr><td>Frontend engineer</td><td>Dashboard, scenario explorer, alert workflows</td></tr><tr><td>Part-time counsel</td><td>Data licensing, financial-services and marketing review</td></tr><tr><td>Part-time designer</td><td>Research workflow and visual system</td></tr></tbody>
+    </table></div>
+    <p>One strong developer can produce a technical MVP from the existing code, but a credible commercial platform is approximately a 6–9 month effort.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Stage</th><th>Data</th><th>Infrastructure/operations</th><th>Estimated monthly total</th></tr></thead>
+      <tbody><tr><td>Development</td><td>$10–$100</td><td>$15–$100</td><td>$25–$200</td></tr><tr><td>Private beta</td><td>$300–$1,000</td><td>$150–$450</td><td>$450–$1,450</td></tr><tr><td>Public product</td><td>Contract-dependent</td><td>Usage-dependent</td><td>Budget after licensing quotes and beta demand</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section id="metrics">
+    <h2>17. Success metrics</h2>
+    <div class="grid">
+      <article class="card"><h3>Event-engine quality</h3><ul><li>Precision and recall by event</li><li>Incorrect ticker rate</li><li>Duplicate alert rate</li><li>Detection latency</li><li>Evidence confirmation rate</li><li>Market-data completeness</li></ul></article>
+      <article class="card"><h3>Historical-model quality</h3><ul><li>Sample size and coverage</li><li>Out-of-sample stability</li><li>Benchmark-adjusted outcomes</li><li>Confidence calibration</li><li>Adverse excursion</li><li>Cohort similarity</li></ul></article>
+      <article class="card"><h3>Business quality</h3><ul><li>Weekly active users</li><li>Alert opens and detail views</li><li>Useful-alert ratings</li><li>Free-to-paid conversion</li><li>Churn and retention</li><li>Acquisition cost and revenue/user</li></ul></article>
+    </div>
+  </section>
+
+  <section id="risks">
+    <h2>18. Principal risks and controls</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Risk</th><th>Control</th></tr></thead>
+      <tbody>
+        <tr><td>Incorrect ticker association</td><td>Evidence hierarchy, security master, ambiguity rules and review queue</td></tr>
+        <tr><td>Syndicated headlines counted as confirmation</td><td>Story clustering and canonical publisher lineage</td></tr>
+        <tr><td>Look-ahead bias</td><td>Strict publication/availability timestamps and point-in-time cohort data</td></tr>
+        <tr><td>Overfit historical scenarios</td><td>Out-of-sample validation, minimum sample sizes and limited parameter search</td></tr>
+        <tr><td>Missing/stale market data</td><td>Field provenance, freshness rules, multi-provider merging and explicit unknown states</td></tr>
+        <tr><td>AI hallucination</td><td>Structured extraction, evidence citations, validators and deterministic calculations</td></tr>
+        <tr><td>Licensing breach</td><td>Data-use registry, written agreements and retention/display enforcement</td></tr>
+        <tr><td>Regulatory exposure</td><td>Impersonal research positioning, transparent methods, counsel review and no automated trading initially</td></tr>
+        <tr><td>Misleading performance marketing</td><td>Include failures, define horizons, distinguish hypothetical from actual returns and disclose assumptions</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="backlog">
+    <h2>19. Immediate implementation backlog</h2>
+    <ol>
+      <li><span class="tag p0">P0</span> Add repository hygiene and secret protection.</li>
+      <li><span class="tag p0">P0</span> Define typed market-data provider and field-provenance contracts.</li>
+      <li><span class="tag p0">P0</span> Implement market snapshot merging and historical average volume.</li>
+      <li><span class="tag p0">P0</span> Create company/security master with CIK mappings.</li>
+      <li><span class="tag p0">P0</span> Introduce event schemas and database migrations.</li>
+      <li><span class="tag p0">P0</span> Integrate SEC ingestion and build earnings/guidance detection.</li>
+      <li><span class="tag p0">P0</span> Add buyback/dividend event detection.</li>
+      <li><span class="tag p0">P0</span> Replace theme basket mapping with evidence-based entity resolution.</li>
+      <li><span class="tag p0">P0</span> Implement event-time forward outcomes and benchmark adjustment.</li>
+      <li><span class="tag p1">P1</span> Add scenario cohorts and statistics.</li>
+      <li><span class="tag p1">P1</span> Build internal API and event dashboard.</li>
+      <li><span class="tag p1">P1</span> Add alert rules and delivery lifecycle.</li>
+      <li><span class="tag p1">P1</span> Complete commercial data/legal review.</li>
+      <li><span class="tag p2">P2</span> Add billing, public onboarding and expanded events.</li>
+    </ol>
+    <div class="callout"><strong>Build-order principle:</strong> The defensible product is the high-precision event dataset and trustworthy historical outcome engine. Build those before investing heavily in the public SaaS interface.</div>
+  </section>
+
+  <section id="acceptance">
+    <h2>20. Product acceptance criteria</h2>
+    <ul class="checklist">
+      <li>Every event links to retained, permitted evidence and an explicit company-association reason.</li>
+      <li>At least 90% precision for MVP event categories on a manually reviewed test set.</li>
+      <li>At least 95% market-data completeness for the supported liquid-US universe.</li>
+      <li>No known look-ahead bias in historical outcomes or cohort selection.</li>
+      <li>Every scenario displays sample size, horizon, assumptions and uncertainty.</li>
+      <li>Repeated/syndicated stories do not create duplicate events or alerts.</li>
+      <li>All scores expose components, missing-data behavior and provenance.</li>
+      <li>Historical failures remain visible and are included in aggregate results.</li>
+      <li>Event corrections and evolving facts are versioned and auditable.</li>
+      <li>Commercial display, storage, alerting and retention rights are documented for every provider.</li>
+      <li>A paying user can subscribe, define an alert, inspect evidence and review outcomes without operator assistance.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Reference benchmark</h2>
+    <p>Public LevelFields materials used only to understand category expectations:</p>
+    <ul>
+      <li><a href="https://www.levelfields.ai/day-traders">Event-driven product workflow and event categories</a></li>
+      <li><a href="https://www.levelfields.ai/next-gen-stock-screener">Event screening, historical win rates and alerts</a></li>
+      <li><a href="https://support.levelfields.ai/support/solutions/articles/69000830677-glossary-of-terms-metrics">Scenario and historical performance metrics</a></li>
+      <li><a href="https://www.levelfields.ai/privacy">Legal disclaimer and hypothetical-results language</a></li>
+    </ul>
+  </section>
+
+  <footer>SignalWatch product blueprint · Research/watchlist software only · Not financial advice · Prepared August 2026</footer>
+</main>
+</body>
+</html>

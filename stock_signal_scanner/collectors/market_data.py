@@ -1,260 +1,265 @@
+"""Market-data collector with field-level provider merging.
+
+Providers are configured by the user via ``MARKET_DATA_PROVIDERS``. Each
+provider is tried for every ticker, and results are merged at the field
+level using a deterministic precedence policy.
+
+The collector calculates ``avg_volume_20d`` from completed daily bars.
+A provider-reported average is retained only as a fallback when no provider
+can supply at least ten valid completed sessions.
+"""
+
 from __future__ import annotations
 
 import logging
+import os
 import time
-from dataclasses import dataclass
+from datetime import date, timedelta
+from datetime import time as dt_time
 
-import yfinance as yf
-
-from stock_signal_scanner.collectors.http_tracker import tracked_get
+from stock_signal_scanner.clock import utc_now
+from stock_signal_scanner.collectors.base import (
+    FieldValue,
+    MarketBar,
+    MarketDataProvider,
+    PartialMarketSnapshot,
+)
+from stock_signal_scanner.collectors.field_merger import (
+    FieldMerger,
+    MergedSnapshot,
+    calculate_avg_volume,
+    valid_volume_session_count,
+)
+from stock_signal_scanner.collectors.providers.alpha_vantage import AlphaVantageProvider
+from stock_signal_scanner.collectors.providers.finnhub import FinnhubProvider
+from stock_signal_scanner.collectors.providers.marketstack import MarketstackProvider
+from stock_signal_scanner.collectors.providers.twelve_data import TwelveDataProvider
+from stock_signal_scanner.collectors.providers.yfinance import YFinanceProvider
 from stock_signal_scanner.config import settings
 
 LOGGER = logging.getLogger(__name__)
 
-
-@dataclass(frozen=True)
-class MarketSnapshot:
-    ticker: str
-    company_name: str = ""
-    price: float | None = None
-    previous_close: float | None = None
-    daily_change_pct: float | None = None
-    volume: int | None = None
-    avg_volume: int | None = None
-    market_cap: int | None = None
-
-    @property
-    def relative_volume(self) -> float | None:
-        if not self.volume or not self.avg_volume:
-            return None
-        return self.volume / self.avg_volume
+# Fields the collector considers "required" for a complete snapshot
+REQUIRED_FIELDS = (
+    "price", "previous_close", "volume", "market_cap", "company_name",
+)
 
 
 class MarketDataCollector:
-    """Fetch market data from multiple sources with fallback.
+    """Fetch market data using field-level provider merging.
 
-    Priority: Finnhub → Alpha Vantage → Twelve Data → yfinance (last resort)
-
-    Finnhub is preferred: 60 calls/minute, no key needed for some endpoints,
-    but we use the user's key for reliable access.
+    Providers are instantiated based on the ``MARKET_DATA_PROVIDERS``
+    setting, parsed into an ordered list. Only the selected providers
+    are tried — if a provider is not in the list, it is never queried.
     """
 
-    def __init__(self, delay_seconds: float = 0.25) -> None:
+    def __init__(
+        self,
+        delay_seconds: float = 0.25,
+        providers: list[MarketDataProvider] | None = None,
+    ) -> None:
         self.delay_seconds = delay_seconds
-        self.finnhub_key = settings.finnhub_api_key
-        self.alpha_key = settings.alpha_vantage_key
-        self._finnhub_profiles: dict[str, dict] = {}
+        self._providers = providers if providers is not None else self._build_providers()
+        provider_order = [provider.name for provider in self._providers]
+        precedence = {
+            field: provider_order.copy()
+            for field in ("company_name", "price", "previous_close", "volume", "market_cap")
+        }
+        precedence["avg_volume_20d"] = ["calculated", *provider_order]
+        self._merger = FieldMerger(
+            precedence=precedence,
+            max_age_seconds=settings.market_data_max_age_seconds,
+        )
+        self._bars_by_ticker: dict[str, tuple[str, list[MarketBar]]] = {}
 
-    def fetch_many(self, tickers: set[str]) -> dict[str, MarketSnapshot]:
+    @property
+    def collected_bars(self) -> dict[str, tuple[str, list[MarketBar]]]:
+        """Bars fetched during this collector run, including their provider."""
+        return dict(self._bars_by_ticker)
+
+    def _build_providers(self) -> list[MarketDataProvider]:
+        """Instantiate only the providers listed in MARKET_DATA_PROVIDERS."""
+        providers: list[MarketDataProvider] = []
+        for name in settings.provider_list:
+            if name == "finnhub":
+                providers.append(FinnhubProvider(settings.finnhub_api_key, self.delay_seconds))
+            elif name == "marketstack":
+                providers.append(MarketstackProvider(settings.marketstack_api_key))
+            elif name == "alpha_vantage":
+                providers.append(AlphaVantageProvider(settings.alpha_vantage_key))
+            elif name == "twelve_data":
+                providers.append(TwelveDataProvider(os.getenv("TWELVE_DATA_API_KEY", "")))
+            elif name == "yfinance":
+                providers.append(YFinanceProvider())
+        return providers
+
+    def fetch_many(self, tickers: set[str]) -> dict[str, MergedSnapshot]:
+        """Fetch market data for multiple tickers with field-level merging."""
         ticker_list = sorted(tickers)
-        LOGGER.info("Fetching market data tickers=%s", len(ticker_list))
+        LOGGER.info("Fetching market data tickers=%s providers=%s", len(ticker_list), settings.provider_list)
 
-        # Pre-fetch Finnhub profiles (company names + market caps) in batch
-        if self.finnhub_key:
-            self._prefetch_finnhub_profiles(ticker_list)
+        # Pre-fetch Finnhub profiles for batch efficiency
+        finnhub_provider = next(
+            (p for p in self._providers if isinstance(p, FinnhubProvider)), None
+        )
+        if finnhub_provider:
+            finnhub_provider.prefetch_profiles(ticker_list)
 
-        snapshots: dict[str, MarketSnapshot] = {}
+        snapshots: dict[str, MergedSnapshot] = {}
         for index, ticker in enumerate(ticker_list, start=1):
             LOGGER.info("Fetching market data ticker=%s progress=%s/%s", ticker, index, len(ticker_list))
             snapshot = self.fetch(ticker)
             if snapshot:
                 snapshots[ticker] = snapshot
             time.sleep(self.delay_seconds)
-        LOGGER.info("Finished market data fetched=%s requested=%s", len(snapshots), len(ticker_list))
+        self._log_completeness(snapshots)
         return snapshots
 
-    def fetch(self, ticker: str) -> MarketSnapshot | None:
-        # Try Finnhub first (fastest, most reliable)
-        if self.finnhub_key:
-            snapshot = self._fetch_finnhub(ticker)
-            if snapshot:
-                return snapshot
+    def fetch(self, ticker: str) -> MergedSnapshot | None:
+        """Fetch a single ticker, merging fields from all providers.
 
-        # Try Alpha Vantage
-        if self.alpha_key:
-            snapshot = self._fetch_alpha_vantage(ticker)
-            if snapshot:
-                return snapshot
+        Short-circuits: stops querying providers once all required fields
+        are filled. If no snapshot provider supplied ``avg_volume_20d``,
+        fetches daily bars and calculates it.
+        """
+        partials: list[PartialMarketSnapshot] = []
 
-        # Try Twelve Data (free tier, no key needed for some endpoints)
-        snapshot = self._fetch_twelve_data(ticker)
-        if snapshot:
-            return snapshot
+        queried_provider_count = 0
+        for provider in self._providers:
+            queried_provider_count += 1
+            partial = provider.fetch_snapshot(ticker)
+            if partial is not None:
+                partials.append(partial)
 
-        # Last resort: yfinance
-        return self._fetch_yfinance(ticker)
+            # Short-circuit: stop if all required fields are filled
+            if self._all_required_filled(partials):
+                break
 
-    def _prefetch_finnhub_profiles(self, tickers: list[str]) -> None:
-        """Fetch company profiles for all tickers to get names + market caps."""
-        LOGGER.info("Prefetching Finnhub profiles for %s tickers", len(tickers))
-        for ticker in tickers:
-            try:
-                response = tracked_get(
-                    "finnhub",
-                    "https://finnhub.io/api/v1/stock/profile2",
-                    params={"symbol": ticker, "token": self.finnhub_key},
-                    timeout=10.0,
+        # Calculated completed-session volume is authoritative. A provider-
+        # reported average remains available only as a fallback.
+        bar_result = self._fetch_daily_bars(ticker)
+        if bar_result is not None:
+            bar_provider, bars = bar_result
+            self._bars_by_ticker[ticker] = (bar_provider, bars)
+            if bars:
+                completed_through = self._completed_through()
+                avg_vol = calculate_avg_volume(
+                    bars,
+                    sessions=settings.average_volume_sessions,
+                    min_sessions=10,
+                    completed_through=completed_through,
                 )
-                response.raise_for_status()
-                data = response.json()
-                if data and "ticker" in data:
-                    self._finnhub_profiles[ticker] = data
-            except Exception as exc:
-                LOGGER.debug("Finnhub profile failed ticker=%s error=%s", ticker, exc)
-            time.sleep(0.05)  # Brief delay to respect rate limits
+                if avg_vol is not None:
+                    now = utc_now()
+                    valid_sessions = valid_volume_session_count(bars, completed_through)
+                    quality = (
+                        "normal"
+                        if valid_sessions >= settings.average_volume_sessions
+                        else "degraded"
+                    )
+                    partials.append(PartialMarketSnapshot(
+                        ticker=ticker,
+                        provider="calculated",
+                        avg_volume_20d=FieldValue(
+                            value=avg_vol, provider="calculated",
+                            observed_at=now, quality=quality,
+                        ),
+                    ))
 
-    def _fetch_finnhub(self, ticker: str) -> MarketSnapshot | None:
-        try:
-            response = tracked_get(
-                "finnhub",
-                "https://finnhub.io/api/v1/quote",
-                params={"symbol": ticker, "token": self.finnhub_key},
-                timeout=10.0,
-            )
-            response.raise_for_status()
-            data = response.json()
-            current = self._as_float(data.get("c"))          # current price
-            open_price = self._as_float(data.get("o"))       # open price
-            previous = self._as_float(data.get("pc"))       # previous close
+        # If calculation was unavailable, continue through lower-priority
+        # snapshot providers until a reported average is found.
+        if not any(p.avg_volume_20d is not None for p in partials):
+            for provider in self._providers[queried_provider_count:]:
+                partial = provider.fetch_snapshot(ticker)
+                if partial is not None:
+                    partials.append(partial)
+                    if partial.avg_volume_20d is not None:
+                        break
 
-            # Before market open (9:30 AM EST / 8:30 AM CST), 'c' is stale.
-            # Use 'o' if current equals previous close (stale), else use 'c'.
-            if current and previous and abs(current - previous) < 0.01:
-                price = open_price if open_price else current
-            else:
-                price = current
-
-            change = ((price - previous) / previous * 100) if price and previous else None
-
-            profile = self._finnhub_profiles.get(ticker, {})
-            market_cap_millions = profile.get("marketCapitalization")
-            market_cap = int(market_cap_millions * 1_000_000) if market_cap_millions else None
-
-            return MarketSnapshot(
-                ticker=ticker,
-                company_name=profile.get("name") or ticker,
-                price=price,
-                previous_close=previous,
-                daily_change_pct=change,
-                volume=None,
-                avg_volume=None,
-                market_cap=market_cap,
-            )
-        except Exception as exc:
-            LOGGER.debug("Finnhub quote failed ticker=%s error=%s", ticker, exc)
+        if not partials:
             return None
 
-    def _fetch_alpha_vantage(self, ticker: str) -> MarketSnapshot | None:
-        try:
-            response = tracked_get(
-                "alpha_vantage",
-                "https://www.alphavantage.co/query",
-                params={
-                    "function": "GLOBAL_QUOTE",
-                    "symbol": ticker,
-                    "apikey": self.alpha_key,
-                },
-                timeout=10.0,
-            )
-            response.raise_for_status()
-            data = response.json()
-            quote = data.get("Global Quote", {})
-            if not quote:
-                return None
-            price = self._as_float(quote.get("05. price"))
-            previous = self._as_float(quote.get("08. previous close"))
-            change_pct = self._as_float(quote.get("10. change percent", "").replace("%", ""))
-            volume = self._as_int(quote.get("06. volume"))
-            return MarketSnapshot(
-                ticker=ticker,
-                company_name=ticker,
-                price=price,
-                previous_close=previous,
-                daily_change_pct=change_pct,
-                volume=volume,
-                avg_volume=None,
-                market_cap=None,
-            )
-        except Exception as exc:
-            LOGGER.debug("Alpha Vantage quote failed ticker=%s error=%s", ticker, exc)
-            return None
+        now = utc_now()
+        return self._merger.merge(ticker, partials, now=now, session=self._session(now))
 
-    def _fetch_twelve_data(self, ticker: str) -> MarketSnapshot | None:
-        """Twelve Data free tier — no API key required for basic endpoints."""
-        try:
-            response = tracked_get(
-                "twelve_data",
-                f"https://api.twelvedata.com/quote",
-                params={"symbol": ticker, "apikey": "demo"},
-                timeout=10.0,
-            )
-            response.raise_for_status()
-            data = response.json()
-            if data.get("status") == "error" or "code" in data:
-                return None
-            price = self._as_float(data.get("close"))
-            previous = self._as_float(data.get("previous_close"))
-            change_pct = self._as_float(data.get("percent_change"))
-            volume = self._as_int(data.get("volume"))
-            return MarketSnapshot(
-                ticker=ticker,
-                company_name=data.get("name") or ticker,
-                price=price,
-                previous_close=previous,
-                daily_change_pct=change_pct,
-                volume=volume,
-                avg_volume=None,
-                market_cap=None,
-            )
-        except Exception as exc:
-            LOGGER.debug("Twelve Data quote failed ticker=%s error=%s", ticker, exc)
-            return None
-
-    def _fetch_yfinance(self, ticker: str) -> MarketSnapshot | None:
-        try:
-            stock = yf.Ticker(ticker)
-            fast = getattr(stock, "fast_info", {}) or {}
-            info = self._safe_info(stock)
-            price = self._as_float(fast.get("last_price") or info.get("currentPrice"))
-            previous_close = self._as_float(fast.get("previous_close") or info.get("previousClose"))
-            volume = self._as_int(fast.get("last_volume") or info.get("volume"))
-            avg_volume = self._as_int(info.get("averageVolume") or info.get("averageDailyVolume10Day"))
-            market_cap = self._as_int(fast.get("market_cap") or info.get("marketCap"))
-            change = None
-            if price and previous_close:
-                change = ((price - previous_close) / previous_close) * 100
-            return MarketSnapshot(
-                ticker=ticker,
-                company_name=info.get("shortName") or info.get("longName") or ticker,
-                price=price,
-                previous_close=previous_close,
-                daily_change_pct=change,
-                volume=volume,
-                avg_volume=avg_volume,
-                market_cap=market_cap,
-            )
-        except Exception as exc:
-            LOGGER.warning("yfinance fallback failed ticker=%s error=%s", ticker, exc)
-            return None
+    def _fetch_daily_bars(self, ticker: str) -> tuple[str, list[MarketBar]] | None:
+        """Fetch daily bars from the first provider with enough valid sessions."""
+        end = utc_now().date()
+        start = end - timedelta(days=settings.market_history_lookback_days)
+        completed_through = self._completed_through()
+        for provider in self._providers:
+            bars = provider.fetch_daily_bars(ticker, start, end)
+            if valid_volume_session_count(bars, completed_through) >= 10:
+                return provider.name, bars
+        return None
 
     @staticmethod
-    def _safe_info(stock: yf.Ticker) -> dict:
-        try:
-            return stock.info or {}
-        except Exception as exc:
-            LOGGER.debug("Could not fetch yfinance info: %s", exc)
-            return {}
+    def _completed_through() -> date:
+        """Return the latest date whose regular US session has completed."""
+        from stock_signal_scanner.config import CST
+
+        local_now = utc_now().astimezone(CST)
+        if local_now.weekday() < 5 and local_now.time() >= dt_time(15, 0):
+            return local_now.date()
+        return local_now.date() - timedelta(days=1)
 
     @staticmethod
-    def _as_float(value: object) -> float | None:
-        try:
-            return None if value is None else float(value)
-        except (TypeError, ValueError):
-            return None
+    def _session(now) -> str:
+        """Classify the current US market session for snapshot metadata."""
+        from stock_signal_scanner.config import CST
+
+        local = now.astimezone(CST)
+        if local.weekday() >= 5:
+            return "closed"
+        current = local.time()
+        if current < dt_time(8, 30):
+            return "premarket"
+        if current < dt_time(15, 0):
+            return "regular"
+        if current < dt_time(19, 0):
+            return "afterhours"
+        return "closed"
 
     @staticmethod
-    def _as_int(value: object) -> int | None:
-        try:
-            return None if value is None else int(value)
-        except (TypeError, ValueError):
-            return None
+    def _all_required_filled(partials: list[PartialMarketSnapshot]) -> bool:
+        """Check if all required fields have a value across all partials."""
+        for field_name in REQUIRED_FIELDS:
+            found = False
+            for partial in partials:
+                fv = getattr(partial, field_name, None)
+                if fv is not None and fv.value is not None:
+                    found = True
+                    break
+            if not found:
+                return False
+        return True
+
+    @staticmethod
+    def _log_completeness(snapshots: dict[str, MergedSnapshot]) -> None:
+        """Log completeness counts for each field across all snapshots."""
+        if not snapshots:
+            LOGGER.info("Market data: no snapshots returned")
+            return
+
+        fields = REQUIRED_FIELDS + ("avg_volume_20d", "daily_change_pct")
+        counts: dict[str, int] = {f: 0 for f in fields}
+        stale_count = 0
+        missing_count = 0
+        total = len(snapshots)
+
+        for snapshot in snapshots.values():
+            for field_name in fields:
+                fv = getattr(snapshot, field_name, None)
+                if fv is not None and fv.value is not None:
+                    counts[field_name] += 1
+                if fv is not None and fv.quality == "stale":
+                    stale_count += 1
+                if fv is not None and fv.quality == "missing":
+                    missing_count += 1
+
+        parts = [f"{f}={counts[f]}/{total}" for f in fields]
+        rel_vol_count = sum(1 for s in snapshots.values() if s.relative_volume is not None)
+        LOGGER.info(
+            "Market data completeness: %s | relative_volume=%s/%s | stale=%s missing=%s",
+            ", ".join(parts), rel_vol_count, total, stale_count, missing_count,
+        )

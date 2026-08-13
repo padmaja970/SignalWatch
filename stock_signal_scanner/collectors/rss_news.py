@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from typing import Iterable
 from urllib.parse import quote_plus
 
 import feedparser

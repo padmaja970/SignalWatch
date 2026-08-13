@@ -6,7 +6,6 @@ vs actual direction, and optionally asks local AI for a reason.
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import datetime
 
@@ -69,7 +68,7 @@ Give a one-sentence reason why."""
             timeout=settings.ai_timeout_seconds,
         )
         response.raise_for_status()
-        return response.json().get("message", {}).get("content", "").strip()[:200]
+        return str(response.json().get("message", {}).get("content", "").strip()[:200])
     except Exception as exc:
         LOGGER.debug("AI reason failed ticker=%s error=%s", ticker, exc)
         return f"Predicted {predicted}, actual {actual}. {'Match' if predicted == actual else 'Mismatch'}."
