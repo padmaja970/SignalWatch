@@ -49,7 +49,7 @@ class Settings:
 
     ai_enabled: bool = _bool("AI_ENABLED", False)
     ai_base_url: str = os.getenv("AI_BASE_URL", "http://localhost:11434/api/chat")
-    ai_model: str = os.getenv("AI_MODEL", "qwen2.5-coder")
+    ai_model: str = os.getenv("AI_MODEL", "qwen27b-fast")
     ai_timeout_seconds: float = _float("AI_TIMEOUT_SECONDS", 45.0)
     ai_max_signals: int = _int("AI_MAX_SIGNALS", 10)
 
